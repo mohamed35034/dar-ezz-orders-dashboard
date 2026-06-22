@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لوحة تحليل الطلبات حسب ساعة اليوم</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
+<style>
+:root{
+  --bg-primary:#f4f6fa;
+  --bg-card:#ffffff;
+  --bg-header:#15233f;
+  --bg-header2:#1c3f6e;
+  --text-primary:#1c2230;
+  --text-secondary:#6b7280;
+  --text-on-dark:#ffffff;
+  --accent:#2f6fd6;
+  --accent-soft:#e8f0fd;
+  --positive:#1e9e6a;
+  --negative:#d6453d;
+  --gap:18px;
+  --radius:12px;
+  --border:#e7e9ee;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  font-family:'Segoe UI', Tahoma, Arial, sans-serif;
+  background:var(--bg-primary);
+  color:var(--text-primary);
+  line-height:1.6;
+}
+.dashboard-container{
+  max-width:1360px;
+  margin:0 auto;
+  padding:var(--gap);
+}
+.dashboard-header{
+  background:linear-gradient(135deg,var(--bg-header),var(--bg-header2));
+  color:var(--text-on-dark);
+  padding:22px 26px;
+  border-radius:var(--radius);
+  margin-bottom:var(--gap);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:14px;
+}
+.dashboard-header h1{font-size:21px;font-weight:700;}
+.dashboard-header p{font-size:13px;color:rgba(255,255,255,.75);margin-top:4px;}
+.filters{display:flex;gap:18px;align-items:center;flex-wrap:wrap;}
+.filter-group{display:flex;align-items:center;gap:8px;}
+.filter-group label{font-size:13px;color:rgba(255,255,255,.85);font-weight:600;}
+.filter-group select{
+  padding:9px 14px;
+  border:1px solid rgba(255,255,255,.25);
+  border-radius:8px;
+  background:rgba(255,255,255,.12);
+  color:#fff;
+  font-size:14px;
+  font-weight:600;
+  cursor:pointer;
+  min-width:230px;
+}
+.filter-group select option{background:#1c3f6e;color:#fff;}
+
+.year-toggle{
+  display:flex;
+  background:rgba(255,255,255,.12);
+  border-radius:9px;
+  padding:3px;
+  gap:2px;
+}
+.year-toggle .year-btn{
+  padding:8px 18px;
+  border:none;
+  background:transparent;
+  color:rgba(255,255,255,.78);
+  font-size:13.5px;
+  font-weight:700;
+  border-radius:7px;
+  cursor:pointer;
+  transition:all .15s ease;
+  font-family:inherit;
+}
+.year-toggle .year-btn:hover:not(.active){color:#fff;}
+.year-toggle .year-btn.active{
+  background:#ffffff;
+  color:#15233f;
+  box-shadow:0 1px 3px rgba(0,0,0,.25);
+}
+
+.kpi-row{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:var(--gap);
+  margin-bottom:var(--gap);
+}
+.kpi-card{
+  background:var(--bg-card);
+  border-radius:var(--radius);
+  padding:18px 22px;
+  box-shadow:0 1px 3px rgba(0,0,0,.06);
+  border:1px solid var(--border);
+}
+.kpi-label{font-size:13px;color:var(--text-secondary);margin-bottom:6px;font-weight:600;}
+.kpi-value{font-size:26px;font-weight:800;color:var(--text-primary);margin-bottom:4px;}
+.kpi-sub{font-size:12.5px;color:var(--text-secondary);}
+.kpi-sub.positive{color:var(--positive);font-weight:600;}
+
+.section-title{
+  font-size:15px;
+  font-weight:700;
+  color:var(--text-primary);
+  margin-bottom:14px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.section-title .badge{
+  background:var(--accent-soft);
+  color:var(--accent);
+  font-size:12px;
+  font-weight:700;
+  padding:3px 10px;
+  border-radius:20px;
+}
+.section-title .badge.year-badge{
+  background:#fdf1e3;
+  color:#b5651d;
+}
+
+.chart-row{
+  display:grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap:var(--gap);
+  margin-bottom:var(--gap);
+  align-items:stretch;
+}
+.chart-container, .table-section, .heatmap-section{
+  background:var(--bg-card);
+  border-radius:var(--radius);
+  padding:20px 22px;
+  box-shadow:0 1px 3px rgba(0,0,0,.06);
+  border:1px solid var(--border);
+}
+.chart-container canvas{max-height:340px;}
+.chart-wrap{position:relative;height:340px;direction:ltr;}
+
+.table-section{margin-bottom:var(--gap);}
+.table-scroll{overflow-x:auto;}
+.data-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13.5px;
+  direction:rtl;
+}
+.data-table thead th{
+  text-align:right;
+  padding:10px 12px;
+  border-bottom:2px solid var(--border);
+  color:var(--text-secondary);
+  font-weight:700;
+  font-size:12.5px;
+  cursor:pointer;
+  user-select:none;
+  white-space:nowrap;
+}
+.data-table thead th:hover{color:var(--accent);background:#fafbff;}
+.data-table thead th.sorted{color:var(--accent);}
+.data-table tbody td{padding:9px 12px;border-bottom:1px solid #f1f2f5;}
+.data-table tbody tr:hover{background:#fafbff;}
+.data-table tbody tr:first-child td{font-weight:700;}
+.data-table tbody tr:first-child{background:var(--accent-soft);}
+.hour-cell{direction:ltr;text-align:left;font-weight:600;color:var(--text-primary);}
+.num-cell{direction:ltr;text-align:left;}
+.pct-bar-wrap{display:flex;align-items:center;gap:8px;direction:ltr;}
+.pct-bar-bg{flex:1;height:8px;background:#eef1f6;border-radius:4px;overflow:hidden;min-width:60px;}
+.pct-bar-fill{height:100%;background:linear-gradient(90deg,#4C72B0,#2f6fd6);border-radius:4px;}
+.pct-text{font-size:12.5px;color:var(--text-secondary);min-width:42px;text-align:left;}
+.rank-pill{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:24px;height:24px;
+  border-radius:50%;
+  background:var(--accent-soft);
+  color:var(--accent);
+  font-weight:700;
+  font-size:12px;
+}
+tr:first-child .rank-pill{background:#2f6fd6;color:#fff;}
+
+.heatmap-section{margin-bottom:var(--gap);}
+.heatmap-scroll{overflow-x:auto;padding-bottom:6px;}
+.heatmap-table{border-collapse:collapse;font-size:11px;direction:ltr;min-width:880px;}
+.heatmap-table th{
+  font-weight:600;
+  color:var(--text-secondary);
+  padding:4px 3px;
+  text-align:center;
+  font-size:10.5px;
+}
+.heatmap-table th.month-head{
+  text-align:right;
+  direction:rtl;
+  padding-left:8px;
+  font-size:12px;
+}
+.heatmap-table td{
+  width:30px;height:26px;
+  text-align:center;
+  vertical-align:middle;
+  font-size:10.5px;
+  border:1px solid #fff;
+  cursor:default;
+  transition:transform .08s ease;
+}
+.heatmap-table td.month-label{
+  width:auto;
+  white-space:nowrap;
+  text-align:right;
+  direction:rtl;
+  font-weight:700;
+  font-size:12.5px;
+  color:var(--text-primary);
+  background:transparent !important;
+  border:none;
+  padding-left:10px;
+  cursor:pointer;
+}
+.heatmap-table td.month-label:hover{color:var(--accent);}
+.heatmap-table tr.selected-row td.month-label{color:var(--accent);}
+.heatmap-table tr.selected-row td:not(.month-label){
+  box-shadow: inset 0 0 0 2px #15233f;
+}
+.heatmap-legend{
+  display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;color:var(--text-secondary);direction:ltr;
+}
+.legend-scale{display:flex;height:12px;border-radius:6px;overflow:hidden;width:160px;}
+.legend-scale span{flex:1;}
+.hint{font-size:12.5px;color:var(--text-secondary);margin-top:10px;}
+
+.dashboard-footer{
+  text-align:center;
+  font-size:12px;
+  color:var(--text-secondary);
+  padding:14px 0 4px;
+}
+
+@media (max-width: 900px){
+  .chart-row{grid-template-columns:1fr;}
+}
+@media (max-width: 600px){
+  .kpi-row{grid-template-columns:repeat(2,1fr);}
+  .filter-group select{min-width:160px;}
+}
+</style>
+</head>
+<body>
+<div class="dashboard-container">
+
+  <header class="dashboard-header">
+    <div>
+      <h1>📊 لوحة تحليل الطلبات حسب ساعة اليوم</h1>
+      <p id="period-sub">بيانات الفترة من 2025-01-01 إلى 2025-12-31 — أعلى 10 ساعات نشاطًا لكل شهر</p>
+    </div>
+    <div class="filters">
+      <div class="filter-group">
+        <label>السنة</label>
+        <div class="year-toggle" id="year-toggle">
+          <button class="year-btn active" data-year="2025" onclick="dashboard.setYear(2025)">2025</button>
+          <button class="year-btn" data-year="2026" onclick="dashboard.setYear(2026)">2026</button>
+        </div>
+      </div>
+      <div class="filter-group">
+        <label for="month-filter">اختر الشهر</label>
+        <select id="month-filter" onchange="dashboard.applyFilter(this.value)"></select>
+      </div>
+    </div>
+  </header>
+
+  <section class="kpi-row" id="kpi-row"></section>
+
+  <section class="chart-row">
+    <div class="chart-container">
+      <div class="section-title">أعلى 10 ساعات نشاطًا <span class="badge year-badge" id="chart-year-badge">2025</span> <span class="badge" id="chart-scope-badge">كل الأشهر</span></div>
+      <div class="chart-wrap"><canvas id="top-hours-chart"></canvas></div>
+    </div>
+    <div class="chart-container">
+      <div class="section-title">توزيع الطلبات على مدار اليوم <span class="badge year-badge" id="line-year-badge">2025</span> <span class="badge" id="line-scope-badge">كل الأشهر</span></div>
+      <div class="chart-wrap"><canvas id="hourly-line-chart"></canvas></div>
+    </div>
+  </section>
+
+  <section class="table-section">
+    <div class="section-title">جدول أعلى 10 ساعات <span class="badge year-badge" id="table-year-badge">2025</span> <span class="badge" id="table-scope-badge">كل الأشهر</span></div>
+    <div class="table-scroll" id="table-container"></div>
+    <p class="hint">يمكنك الضغط على عناوين الأعمدة لإعادة الترتيب.</p>
+  </section>
+
+  <section class="heatmap-section">
+    <div class="section-title">خريطة الكثافة الحرارية (Heatmap) — توزيع الطلبات حسب الشهر × الساعة <span class="badge year-badge" id="heatmap-year-badge">2025</span></div>
+    <div class="heatmap-scroll" id="heatmap-container"></div>
+    <div class="heatmap-legend">
+      <span>أقل</span>
+      <div class="legend-scale" id="legend-scale"></div>
+      <span>أعلى</span>
+      <span style="margin-right:auto;direction:rtl;">(الصف المُحدد في الفلتر أعلاه محاط بإطار غامق)</span>
+    </div>
+  </section>
+
+  <footer class="dashboard-footer">
+    لوحة تفاعلية ذاتية الاحتواء — تجمع بيانات سنتين (2025 و2026) ويمكن التبديل بينهما من الزر أعلى الصفحة.
+  </footer>
+</div>
+
+<script>
+/* ===================== Embedded data (per year) ===================== */
+const YEARS_DATA = {
+  2025: [{"month":1,"hour":0,"orders":0},{"month":2,"hour":0,"orders":1},{"month":3,"hour":0,"orders":1},{"month":4,"hour":0,"orders":0},{"month":5,"hour":0,"orders":2},{"month":6,"hour":0,"orders":4},{"month":7,"hour":0,"orders":0},{"month":8,"hour":0,"orders":2},{"month":9,"hour":0,"orders":3},{"month":10,"hour":0,"orders":6},{"month":11,"hour":0,"orders":2},{"month":12,"hour":0,"orders":3},{"month":1,"hour":1,"orders":0},{"month":2,"hour":1,"orders":0},{"month":3,"hour":1,"orders":7},{"month":4,"hour":1,"orders":0},{"month":5,"hour":1,"orders":1},{"month":6,"hour":1,"orders":2},{"month":7,"hour":1,"orders":1},{"month":8,"hour":1,"orders":1},{"month":9,"hour":1,"orders":3},{"month":10,"hour":1,"orders":1},{"month":11,"hour":1,"orders":1},{"month":12,"hour":1,"orders":0},{"month":1,"hour":2,"orders":0},{"month":2,"hour":2,"orders":0},{"month":3,"hour":2,"orders":1},{"month":4,"hour":2,"orders":0},{"month":5,"hour":2,"orders":0},{"month":6,"hour":2,"orders":1},{"month":7,"hour":2,"orders":2},{"month":8,"hour":2,"orders":1},{"month":9,"hour":2,"orders":3},{"month":10,"hour":2,"orders":2},{"month":11,"hour":2,"orders":3},{"month":12,"hour":2,"orders":1},{"month":1,"hour":3,"orders":0},{"month":2,"hour":3,"orders":2},{"month":3,"hour":3,"orders":2},{"month":4,"hour":3,"orders":0},{"month":5,"hour":3,"orders":2},{"month":6,"hour":3,"orders":0},{"month":7,"hour":3,"orders":0},{"month":8,"hour":3,"orders":1},{"month":9,"hour":3,"orders":0},{"month":10,"hour":3,"orders":0},{"month":11,"hour":3,"orders":2},{"month":12,"hour":3,"orders":0},{"month":1,"hour":4,"orders":0},{"month":2,"hour":4,"orders":0},{"month":3,"hour":4,"orders":0},{"month":4,"hour":4,"orders":0},{"month":5,"hour":4,"orders":0},{"month":6,"hour":4,"orders":1},{"month":7,"hour":4,"orders":0},{"month":8,"hour":4,"orders":0},{"month":9,"hour":4,"orders":1},{"month":10,"hour":4,"orders":1},{"month":11,"hour":4,"orders":0},{"month":12,"hour":4,"orders":0},{"month":1,"hour":5,"orders":0},{"month":2,"hour":5,"orders":0},{"month":3,"hour":5,"orders":1},{"month":4,"hour":5,"orders":0},{"month":5,"hour":5,"orders":0},{"month":6,"hour":5,"orders":0},{"month":7,"hour":5,"orders":0},{"month":8,"hour":5,"orders":1},{"month":9,"hour":5,"orders":0},{"month":10,"hour":5,"orders":1},{"month":11,"hour":5,"orders":0},{"month":12,"hour":5,"orders":0},{"month":1,"hour":6,"orders":0},{"month":2,"hour":6,"orders":0},{"month":3,"hour":6,"orders":0},{"month":4,"hour":6,"orders":0},{"month":5,"hour":6,"orders":1},{"month":6,"hour":6,"orders":2},{"month":7,"hour":6,"orders":1},{"month":8,"hour":6,"orders":1},{"month":9,"hour":6,"orders":0},{"month":10,"hour":6,"orders":0},{"month":11,"hour":6,"orders":0},{"month":12,"hour":6,"orders":1},{"month":1,"hour":7,"orders":0},{"month":2,"hour":7,"orders":1},{"month":3,"hour":7,"orders":0},{"month":4,"hour":7,"orders":2},{"month":5,"hour":7,"orders":2},{"month":6,"hour":7,"orders":3},{"month":7,"hour":7,"orders":0},{"month":8,"hour":7,"orders":0},{"month":9,"hour":7,"orders":0},{"month":10,"hour":7,"orders":0},{"month":11,"hour":7,"orders":0},{"month":12,"hour":7,"orders":1},{"month":1,"hour":8,"orders":1},{"month":2,"hour":8,"orders":0},{"month":3,"hour":8,"orders":0},{"month":4,"hour":8,"orders":0},{"month":5,"hour":8,"orders":0},{"month":6,"hour":8,"orders":0},{"month":7,"hour":8,"orders":1},{"month":8,"hour":8,"orders":1},{"month":9,"hour":8,"orders":1},{"month":10,"hour":8,"orders":0},{"month":11,"hour":8,"orders":0},{"month":12,"hour":8,"orders":1},{"month":1,"hour":9,"orders":0},{"month":2,"hour":9,"orders":0},{"month":3,"hour":9,"orders":0},{"month":4,"hour":9,"orders":1},{"month":5,"hour":9,"orders":2},{"month":6,"hour":9,"orders":0},{"month":7,"hour":9,"orders":0},{"month":8,"hour":9,"orders":0},{"month":9,"hour":9,"orders":2},{"month":10,"hour":9,"orders":2},{"month":11,"hour":9,"orders":1},{"month":12,"hour":9,"orders":1},{"month":1,"hour":10,"orders":1},{"month":2,"hour":10,"orders":0},{"month":3,"hour":10,"orders":0},{"month":4,"hour":10,"orders":2},{"month":5,"hour":10,"orders":1},{"month":6,"hour":10,"orders":4},{"month":7,"hour":10,"orders":3},{"month":8,"hour":10,"orders":0},{"month":9,"hour":10,"orders":4},{"month":10,"hour":10,"orders":5},{"month":11,"hour":10,"orders":2},{"month":12,"hour":10,"orders":2},{"month":1,"hour":11,"orders":0},{"month":2,"hour":11,"orders":0},{"month":3,"hour":11,"orders":3},{"month":4,"hour":11,"orders":0},{"month":5,"hour":11,"orders":5},{"month":6,"hour":11,"orders":0},{"month":7,"hour":11,"orders":1},{"month":8,"hour":11,"orders":1},{"month":9,"hour":11,"orders":0},{"month":10,"hour":11,"orders":3},{"month":11,"hour":11,"orders":5},{"month":12,"hour":11,"orders":3},{"month":1,"hour":12,"orders":0},{"month":2,"hour":12,"orders":1},{"month":3,"hour":12,"orders":2},{"month":4,"hour":12,"orders":0},{"month":5,"hour":12,"orders":0},{"month":6,"hour":12,"orders":1},{"month":7,"hour":12,"orders":4},{"month":8,"hour":12,"orders":1},{"month":9,"hour":12,"orders":4},{"month":10,"hour":12,"orders":8},{"month":11,"hour":12,"orders":4},{"month":12,"hour":12,"orders":2},{"month":1,"hour":13,"orders":1},{"month":2,"hour":13,"orders":2},{"month":3,"hour":13,"orders":1},{"month":4,"hour":13,"orders":2},{"month":5,"hour":13,"orders":0},{"month":6,"hour":13,"orders":4},{"month":7,"hour":13,"orders":3},{"month":8,"hour":13,"orders":1},{"month":9,"hour":13,"orders":6},{"month":10,"hour":13,"orders":7},{"month":11,"hour":13,"orders":4},{"month":12,"hour":13,"orders":2},{"month":1,"hour":14,"orders":2},{"month":2,"hour":14,"orders":2},{"month":3,"hour":14,"orders":0},{"month":4,"hour":14,"orders":3},{"month":5,"hour":14,"orders":7},{"month":6,"hour":14,"orders":3},{"month":7,"hour":14,"orders":0},{"month":8,"hour":14,"orders":2},{"month":9,"hour":14,"orders":6},{"month":10,"hour":14,"orders":4},{"month":11,"hour":14,"orders":3},{"month":12,"hour":14,"orders":1},{"month":1,"hour":15,"orders":0},{"month":2,"hour":15,"orders":2},{"month":3,"hour":15,"orders":0},{"month":4,"hour":15,"orders":4},{"month":5,"hour":15,"orders":4},{"month":6,"hour":15,"orders":0},{"month":7,"hour":15,"orders":1},{"month":8,"hour":15,"orders":2},{"month":9,"hour":15,"orders":5},{"month":10,"hour":15,"orders":6},{"month":11,"hour":15,"orders":1},{"month":12,"hour":15,"orders":4},{"month":1,"hour":16,"orders":0},{"month":2,"hour":16,"orders":2},{"month":3,"hour":16,"orders":1},{"month":4,"hour":16,"orders":1},{"month":5,"hour":16,"orders":0},{"month":6,"hour":16,"orders":2},{"month":7,"hour":16,"orders":2},{"month":8,"hour":16,"orders":0},{"month":9,"hour":16,"orders":5},{"month":10,"hour":16,"orders":5},{"month":11,"hour":16,"orders":5},{"month":12,"hour":16,"orders":3},{"month":1,"hour":17,"orders":1},{"month":2,"hour":17,"orders":0},{"month":3,"hour":17,"orders":0},{"month":4,"hour":17,"orders":1},{"month":5,"hour":17,"orders":1},{"month":6,"hour":17,"orders":1},{"month":7,"hour":17,"orders":2},{"month":8,"hour":17,"orders":1},{"month":9,"hour":17,"orders":3},{"month":10,"hour":17,"orders":11},{"month":11,"hour":17,"orders":3},{"month":12,"hour":17,"orders":2},{"month":1,"hour":18,"orders":0},{"month":2,"hour":18,"orders":1},{"month":3,"hour":18,"orders":0},{"month":4,"hour":18,"orders":1},{"month":5,"hour":18,"orders":2},{"month":6,"hour":18,"orders":1},{"month":7,"hour":18,"orders":2},{"month":8,"hour":18,"orders":4},{"month":9,"hour":18,"orders":5},{"month":10,"hour":18,"orders":9},{"month":11,"hour":18,"orders":5},{"month":12,"hour":18,"orders":3},{"month":1,"hour":19,"orders":1},{"month":2,"hour":19,"orders":3},{"month":3,"hour":19,"orders":3},{"month":4,"hour":19,"orders":1},{"month":5,"hour":19,"orders":1},{"month":6,"hour":19,"orders":2},{"month":7,"hour":19,"orders":1},{"month":8,"hour":19,"orders":3},{"month":9,"hour":19,"orders":5},{"month":10,"hour":19,"orders":10},{"month":11,"hour":19,"orders":3},{"month":12,"hour":19,"orders":2},{"month":1,"hour":20,"orders":3},{"month":2,"hour":20,"orders":0},{"month":3,"hour":20,"orders":1},{"month":4,"hour":20,"orders":2},{"month":5,"hour":20,"orders":1},{"month":6,"hour":20,"orders":1},{"month":7,"hour":20,"orders":1},{"month":8,"hour":20,"orders":1},{"month":9,"hour":20,"orders":5},{"month":10,"hour":20,"orders":6},{"month":11,"hour":20,"orders":3},{"month":12,"hour":20,"orders":5},{"month":1,"hour":21,"orders":3},{"month":2,"hour":21,"orders":3},{"month":3,"hour":21,"orders":2},{"month":4,"hour":21,"orders":2},{"month":5,"hour":21,"orders":3},{"month":6,"hour":21,"orders":0},{"month":7,"hour":21,"orders":1},{"month":8,"hour":21,"orders":2},{"month":9,"hour":21,"orders":9},{"month":10,"hour":21,"orders":4},{"month":11,"hour":21,"orders":5},{"month":12,"hour":21,"orders":5},{"month":1,"hour":22,"orders":0},{"month":2,"hour":22,"orders":2},{"month":3,"hour":22,"orders":3},{"month":4,"hour":22,"orders":4},{"month":5,"hour":22,"orders":4},{"month":6,"hour":22,"orders":2},{"month":7,"hour":22,"orders":0},{"month":8,"hour":22,"orders":2},{"month":9,"hour":22,"orders":10},{"month":10,"hour":22,"orders":7},{"month":11,"hour":22,"orders":4},{"month":12,"hour":22,"orders":2},{"month":1,"hour":23,"orders":0},{"month":2,"hour":23,"orders":3},{"month":3,"hour":23,"orders":3},{"month":4,"hour":23,"orders":0},{"month":5,"hour":23,"orders":4},{"month":6,"hour":23,"orders":1},{"month":7,"hour":23,"orders":4},{"month":8,"hour":23,"orders":3},{"month":9,"hour":23,"orders":5},{"month":10,"hour":23,"orders":1},{"month":11,"hour":23,"orders":1},{"month":12,"hour":23,"orders":5}],
+  2026: [{"month":1,"hour":0,"orders":3},{"month":1,"hour":1,"orders":3},{"month":1,"hour":2,"orders":1},{"month":1,"hour":3,"orders":0},{"month":1,"hour":4,"orders":2},{"month":1,"hour":5,"orders":1},{"month":1,"hour":6,"orders":0},{"month":1,"hour":7,"orders":0},{"month":1,"hour":8,"orders":0},{"month":1,"hour":9,"orders":2},{"month":1,"hour":10,"orders":0},{"month":1,"hour":11,"orders":2},{"month":1,"hour":12,"orders":6},{"month":1,"hour":13,"orders":3},{"month":1,"hour":14,"orders":2},{"month":1,"hour":15,"orders":6},{"month":1,"hour":16,"orders":4},{"month":1,"hour":17,"orders":8},{"month":1,"hour":18,"orders":7},{"month":1,"hour":19,"orders":4},{"month":1,"hour":20,"orders":3},{"month":1,"hour":21,"orders":4},{"month":1,"hour":22,"orders":6},{"month":1,"hour":23,"orders":4},{"month":2,"hour":0,"orders":3},{"month":2,"hour":1,"orders":4},{"month":2,"hour":2,"orders":3},{"month":2,"hour":3,"orders":1},{"month":2,"hour":4,"orders":2},{"month":2,"hour":5,"orders":1},{"month":2,"hour":6,"orders":0},{"month":2,"hour":7,"orders":0},{"month":2,"hour":8,"orders":0},{"month":2,"hour":9,"orders":1},{"month":2,"hour":10,"orders":2},{"month":2,"hour":11,"orders":3},{"month":2,"hour":12,"orders":1},{"month":2,"hour":13,"orders":2},{"month":2,"hour":14,"orders":2},{"month":2,"hour":15,"orders":5},{"month":2,"hour":16,"orders":1},{"month":2,"hour":17,"orders":4},{"month":2,"hour":18,"orders":2},{"month":2,"hour":19,"orders":2},{"month":2,"hour":20,"orders":4},{"month":2,"hour":21,"orders":2},{"month":2,"hour":22,"orders":3},{"month":2,"hour":23,"orders":2},{"month":3,"hour":0,"orders":3},{"month":3,"hour":1,"orders":2},{"month":3,"hour":2,"orders":2},{"month":3,"hour":3,"orders":2},{"month":3,"hour":4,"orders":3},{"month":3,"hour":5,"orders":4},{"month":3,"hour":6,"orders":2},{"month":3,"hour":7,"orders":2},{"month":3,"hour":8,"orders":3},{"month":3,"hour":9,"orders":2},{"month":3,"hour":10,"orders":2},{"month":3,"hour":11,"orders":1},{"month":3,"hour":12,"orders":2},{"month":3,"hour":13,"orders":1},{"month":3,"hour":14,"orders":0},{"month":3,"hour":15,"orders":6},{"month":3,"hour":16,"orders":8},{"month":3,"hour":17,"orders":3},{"month":3,"hour":18,"orders":5},{"month":3,"hour":19,"orders":2},{"month":3,"hour":20,"orders":3},{"month":3,"hour":21,"orders":4},{"month":3,"hour":22,"orders":6},{"month":3,"hour":23,"orders":0},{"month":4,"hour":0,"orders":2},{"month":4,"hour":1,"orders":0},{"month":4,"hour":2,"orders":3},{"month":4,"hour":3,"orders":0},{"month":4,"hour":4,"orders":1},{"month":4,"hour":5,"orders":0},{"month":4,"hour":6,"orders":0},{"month":4,"hour":7,"orders":1},{"month":4,"hour":8,"orders":0},{"month":4,"hour":9,"orders":2},{"month":4,"hour":10,"orders":0},{"month":4,"hour":11,"orders":1},{"month":4,"hour":12,"orders":1},{"month":4,"hour":13,"orders":3},{"month":4,"hour":14,"orders":4},{"month":4,"hour":15,"orders":2},{"month":4,"hour":16,"orders":4},{"month":4,"hour":17,"orders":2},{"month":4,"hour":18,"orders":4},{"month":4,"hour":19,"orders":7},{"month":4,"hour":20,"orders":5},{"month":4,"hour":21,"orders":3},{"month":4,"hour":22,"orders":3},{"month":4,"hour":23,"orders":2},{"month":5,"hour":0,"orders":2},{"month":5,"hour":1,"orders":1},{"month":5,"hour":2,"orders":1},{"month":5,"hour":3,"orders":0},{"month":5,"hour":4,"orders":0},{"month":5,"hour":5,"orders":1},{"month":5,"hour":6,"orders":1},{"month":5,"hour":7,"orders":0},{"month":5,"hour":8,"orders":0},{"month":5,"hour":9,"orders":1},{"month":5,"hour":10,"orders":0},{"month":5,"hour":11,"orders":5},{"month":5,"hour":12,"orders":2},{"month":5,"hour":13,"orders":3},{"month":5,"hour":14,"orders":1},{"month":5,"hour":15,"orders":2},{"month":5,"hour":16,"orders":0},{"month":5,"hour":17,"orders":3},{"month":5,"hour":18,"orders":3},{"month":5,"hour":19,"orders":3},{"month":5,"hour":20,"orders":1},{"month":5,"hour":21,"orders":4},{"month":5,"hour":22,"orders":6},{"month":5,"hour":23,"orders":2}]
+};
+
+const YEAR_PERIODS = {
+  2025: {start:'2025-01-01', end:'2025-12-31'},
+  2026: {start:'2026-01-01', end:'2026-05-31'}
+};
+
+const MONTH_NAMES = {1:'يناير',2:'فبراير',3:'مارس',4:'أبريل',5:'مايو',6:'يونيو',7:'يوليو',8:'أغسطس',9:'سبتمبر',10:'أكتوبر',11:'نوفمبر',12:'ديسمبر'};
+
+/* ===================== Pivot helpers ===================== */
+function buildPivot(rawData){
+  const monthHourMap = {};
+  const monthTotals = {};
+  let globalMax = 0;
+  rawData.forEach(r => {
+    if (!monthHourMap[r.month]) monthHourMap[r.month] = {};
+    monthHourMap[r.month][r.hour] = r.orders;
+    monthTotals[r.month] = (monthTotals[r.month] || 0) + r.orders;
+    if (r.orders > globalMax) globalMax = r.orders;
+  });
+  const allMonths = Object.keys(monthHourMap).map(Number).sort((a,b)=>a-b);
+  const grandTotal = Object.values(monthTotals).reduce((a,b)=>a+b,0);
+  return {monthHourMap, monthTotals, allMonths, grandTotal, globalMax};
+}
+
+const PIVOTS = {
+  2025: buildPivot(YEARS_DATA[2025]),
+  2026: buildPivot(YEARS_DATA[2026])
+};
+
+function hourlyArrayForScope(pivot, scope){
+  const arr = [];
+  for (let h=0; h<24; h++){
+    let val = 0;
+    if (scope === 'all'){
+      pivot.allMonths.forEach(m => { val += (pivot.monthHourMap[m][h] || 0); });
+    } else {
+      val = (pivot.monthHourMap[scope] && pivot.monthHourMap[scope][h]) || 0;
+    }
+    arr.push({hour:h, orders: val});
+  }
+  return arr;
+}
+
+function totalForScope(pivot, scope){
+  return scope === 'all' ? pivot.grandTotal : (pivot.monthTotals[scope] || 0);
+}
+
+function topHoursForScope(pivot, scope, topN=10){
+  const hourly = hourlyArrayForScope(pivot, scope);
+  const total = totalForScope(pivot, scope);
+  const sorted = [...hourly].sort((a,b) => b.orders - a.orders || a.hour - b.hour);
+  return sorted.slice(0, topN).map((d,i) => ({
+    rank: i+1,
+    hour: d.hour,
+    orders: d.orders,
+    pct: total > 0 ? (d.orders/total*100) : 0
+  }));
+}
+
+function fmtHour(h){ return String(h).padStart(2,'0') + ':00'; }
+function fmtRange(h){ const next = (h+1)%24; return fmtHour(h) + '–' + fmtHour(next); }
+function scopeLabel(scope){ return scope === 'all' ? 'كل الأشهر (إجمالي الفترة)' : MONTH_NAMES[scope]; }
+
+/* ===================== Dashboard class ===================== */
+class Dashboard{
+  constructor(){
+    this.year = 2025;
+    this.pivot = PIVOTS[this.year];
+    this.scope = 'all';
+    this.tableSortField = 'orders';
+    this.tableSortDir = 'desc';
+    this.charts = {};
+    this.init();
+  }
+
+  init(){
+    this.populateMonthFilter();
+    this.updateHeaderPeriod();
+    this.renderAll();
+    this.renderHeatmap();
+  }
+
+  setYear(year){
+    if (this.year === year) return;
+    this.year = year;
+    this.pivot = PIVOTS[year];
+    this.scope = 'all';
+    document.querySelectorAll('.year-btn').forEach(b => {
+      b.classList.toggle('active', Number(b.getAttribute('data-year')) === year);
+    });
+    this.populateMonthFilter();
+    this.updateHeaderPeriod();
+    this.renderAll();
+    this.renderHeatmap();
+  }
+
+  updateHeaderPeriod(){
+    const p = YEAR_PERIODS[this.year];
+    document.getElementById('period-sub').textContent =
+      `بيانات الفترة من ${p.start} إلى ${p.end} — أعلى 10 ساعات نشاطًا لكل شهر`;
+  }
+
+  populateMonthFilter(){
+    const select = document.getElementById('month-filter');
+    select.innerHTML = '';
+    const optAll = document.createElement('option');
+    optAll.value = 'all';
+    optAll.textContent = 'كل الأشهر (إجمالي الفترة)';
+    select.appendChild(optAll);
+    this.pivot.allMonths.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m;
+      opt.textContent = MONTH_NAMES[m];
+      select.appendChild(opt);
+    });
+    select.value = this.scope;
+  }
+
+  applyFilter(value){
+    this.scope = (value === 'all') ? 'all' : Number(value);
+    document.getElementById('month-filter').value = this.scope;
+    this.renderAll();
+    this.highlightHeatmapRow();
+  }
+
+  renderAll(){
+    const label = scopeLabel(this.scope);
+    const yearStr = String(this.year);
+    ['chart-scope-badge','line-scope-badge','table-scope-badge'].forEach(id => {
+      document.getElementById(id).textContent = label;
+    });
+    ['chart-year-badge','line-year-badge','table-year-badge','heatmap-year-badge'].forEach(id => {
+      document.getElementById(id).textContent = yearStr;
+    });
+
+    this.renderKPIs();
+    this.renderTopHoursChart();
+    this.renderHourlyLineChart();
+    this.renderTable();
+  }
+
+  /* ---------- KPIs ---------- */
+  renderKPIs(){
+    const pivot = this.pivot;
+    const total = totalForScope(pivot, this.scope);
+    const top = topHoursForScope(pivot, this.scope, 10);
+    const peak = top[0];
+    const hourly = hourlyArrayForScope(pivot, this.scope);
+    const activeHours = hourly.filter(h => h.orders > 0).length;
+    const top10Sum = top.reduce((s,d) => s + d.orders, 0);
+    const top10Pct = total > 0 ? (top10Sum/total*100) : 0;
+
+    const cards = [
+      {
+        label: 'إجمالي الطلبات (' + this.year + ') — ' + scopeLabel(this.scope),
+        value: total.toLocaleString('en-US'),
+        sub: this.scope === 'all' ? ('على مدار ' + pivot.allMonths.length + ' شهرًا') : 'في هذا الشهر فقط'
+      },
+      {
+        label: 'أعلى ساعة نشاطًا',
+        value: peak ? fmtHour(peak.hour) : '—',
+        sub: peak ? (peak.orders.toLocaleString('en-US') + ' طلب') : ''
+      },
+      {
+        label: 'الساعات النشطة (فيها طلبات)',
+        value: activeHours + ' / 24',
+        sub: ((activeHours/24*100).toFixed(0)) + '% من ساعات اليوم'
+      },
+      {
+        label: 'مساهمة أعلى 10 ساعات',
+        value: top10Pct.toFixed(1) + '%',
+        sub: 'من إجمالي طلبات ' + scopeLabel(this.scope),
+        positive: true
+      }
+    ];
+
+    const row = document.getElementById('kpi-row');
+    row.innerHTML = cards.map(c => `
+      <div class="kpi-card">
+        <div class="kpi-label">${c.label}</div>
+        <div class="kpi-value">${c.value}</div>
+        <div class="kpi-sub ${c.positive ? 'positive' : ''}">${c.sub}</div>
+      </div>
+    `).join('');
+  }
+
+  /* ---------- Bar chart: top 10 hours ---------- */
+  renderTopHoursChart(){
+    const top = topHoursForScope(this.pivot, this.scope, 10);
+    const labels = top.map(d => fmtHour(d.hour));
+    const data = top.map(d => d.orders);
+    const ctx = document.getElementById('top-hours-chart').getContext('2d');
+
+    if (this.charts.top){
+      this.charts.top.data.labels = labels;
+      this.charts.top.data.datasets[0].data = data;
+      this.charts.top.update();
+      return;
+    }
+
+    this.charts.top = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'عدد الطلبات',
+          data: data,
+          backgroundColor: '#2f6fd6CC',
+          borderColor: '#2f6fd6',
+          borderWidth: 1,
+          borderRadius: 6,
+          maxBarThickness: 42
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 300 },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: (items) => 'الساعة ' + items[0].label,
+              label: (item) => 'عدد الطلبات: ' + item.parsed.y
+            }
+          }
+        },
+        scales: {
+          x: { grid: { display: false }, title: { display: true, text: 'ساعة اليوم' } },
+          y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'عدد الطلبات' } }
+        }
+      }
+    });
+  }
+
+  /* ---------- Line chart: full 24h distribution ---------- */
+  renderHourlyLineChart(){
+    const hourly = hourlyArrayForScope(this.pivot, this.scope);
+    const top = topHoursForScope(this.pivot, this.scope, 10);
+    const topHoursSet = new Set(top.map(d => d.hour));
+    const labels = hourly.map(d => fmtHour(d.hour));
+    const data = hourly.map(d => d.orders);
+    const pointColors = hourly.map(d => topHoursSet.has(d.hour) ? '#d6453d' : '#2f6fd6');
+    const ctx = document.getElementById('hourly-line-chart').getContext('2d');
+
+    if (this.charts.line){
+      this.charts.line.data.labels = labels;
+      this.charts.line.data.datasets[0].data = data;
+      this.charts.line.data.datasets[0].pointBackgroundColor = pointColors;
+      this.charts.line.update();
+      return;
+    }
+
+    this.charts.line = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'عدد الطلبات',
+          data: data,
+          borderColor: '#2f6fd6',
+          backgroundColor: '#2f6fd620',
+          borderWidth: 2,
+          fill: true,
+          tension: 0.35,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          pointBackgroundColor: pointColors
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 300 },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: (items) => 'الساعة ' + items[0].label,
+              label: (item) => 'عدد الطلبات: ' + item.parsed.y
+            }
+          }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+          y: { beginAtZero: true, ticks: { precision: 0 } }
+        }
+      }
+    });
+  }
+
+  /* ---------- Table ---------- */
+  renderTable(){
+    const top = topHoursForScope(this.pivot, this.scope, 10);
+    this._tableData = top;
+    this.sortAndRenderTable();
+  }
+
+  sortAndRenderTable(){
+    const field = this.tableSortField;
+    const dir = this.tableSortDir;
+    const sorted = [...this._tableData].sort((a,b) => {
+      const cmp = a[field] - b[field];
+      return dir === 'asc' ? cmp : -cmp;
+    });
+
+    const maxOrders = Math.max(...this._tableData.map(d => d.orders), 1);
+
+    const headers = [
+      {field:'rank', label:'الترتيب'},
+      {field:'hour', label:'الساعة'},
+      {field:'orders', label:'عدد الطلبات'},
+      {field:'pct', label:'نسبة المساهمة من إجمالي الفترة المحددة'}
+    ];
+
+    let html = '<table class="data-table"><thead><tr>';
+    headers.forEach(h => {
+      const arrow = this.tableSortField === h.field ? (this.tableSortDir === 'asc' ? ' ▲' : ' ▼') : '';
+      const cls = this.tableSortField === h.field ? 'sorted' : '';
+      html += `<th class="${cls}" onclick="dashboard.sortTable('${h.field}')">${h.label}${arrow}</th>`;
+    });
+    html += '</tr></thead><tbody>';
+
+    sorted.forEach(row => {
+      const barPct = (row.orders / maxOrders * 100).toFixed(0);
+      html += `<tr>
+        <td><span class="rank-pill">${row.rank}</span></td>
+        <td class="hour-cell">${fmtRange(row.hour)}</td>
+        <td class="num-cell">${row.orders.toLocaleString('en-US')}</td>
+        <td>
+          <div class="pct-bar-wrap">
+            <div class="pct-bar-bg"><div class="pct-bar-fill" style="width:${barPct}%"></div></div>
+            <span class="pct-text">${row.pct.toFixed(1)}%</span>
+          </div>
+        </td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+    document.getElementById('table-container').innerHTML = html;
+  }
+
+  sortTable(field){
+    if (this.tableSortField === field){
+      this.tableSortDir = this.tableSortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.tableSortField = field;
+      this.tableSortDir = 'desc';
+    }
+    this.sortAndRenderTable();
+  }
+
+  /* ---------- Heatmap (month x hour, all data for the selected year) ---------- */
+  heatColor(value, max){
+    if (max === 0) return '#eef1f6';
+    const t = Math.sqrt(value / max); // sqrt scale keeps low values visible
+    const start = [238,242,251];
+    const end = [21,35,63];
+    const rgb = start.map((s,i) => Math.round(s + (end[i]-s)*t));
+    return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+  }
+
+  heatTextColor(value, max){
+    if (max === 0) return '#9aa3b2';
+    const t = Math.sqrt(value / max);
+    return t > 0.55 ? '#ffffff' : '#1c2230';
+  }
+
+  renderHeatmap(){
+    const pivot = this.pivot;
+    let html = '<table class="heatmap-table"><thead><tr><th class="month-head" style="text-align:right;direction:rtl;">الشهر \\ الساعة</th>';
+    for (let h=0; h<24; h++){
+      html += `<th>${fmtHour(h).slice(0,2)}</th>`;
+    }
+    html += '</tr></thead><tbody>';
+
+    pivot.allMonths.forEach(m => {
+      html += `<tr data-month="${m}"><td class="month-label" onclick="dashboard.applyFilter('${m}')">${MONTH_NAMES[m]}</td>`;
+      for (let h=0; h<24; h++){
+        const val = (pivot.monthHourMap[m][h] || 0);
+        const bg = this.heatColor(val, pivot.globalMax);
+        const fg = this.heatTextColor(val, pivot.globalMax);
+        html += `<td style="background:${bg};color:${fg};" title="${MONTH_NAMES[m]} ${this.year} — الساعة ${fmtHour(h)}: ${val} طلب">${val}</td>`;
+      }
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    document.getElementById('heatmap-container').innerHTML = html;
+
+    // legend
+    const steps = 6;
+    let legendHtml = '';
+    for (let i=0;i<steps;i++){
+      const v = (i/(steps-1)) * pivot.globalMax;
+      legendHtml += `<span style="background:${this.heatColor(v, pivot.globalMax)}"></span>`;
+    }
+    document.getElementById('legend-scale').innerHTML = legendHtml;
+
+    this.highlightHeatmapRow();
+  }
+
+  highlightHeatmapRow(){
+    document.querySelectorAll('.heatmap-table tbody tr').forEach(tr => {
+      tr.classList.remove('selected-row');
+      if (this.scope !== 'all' && Number(tr.getAttribute('data-month')) === this.scope){
+        tr.classList.add('selected-row');
+      }
+    });
+  }
+}
+
+const dashboard = new Dashboard();
+</script>
+</body>
+</html>
